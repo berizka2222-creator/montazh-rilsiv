@@ -30,7 +30,7 @@ let tab = "cuts", ref = null, saving = Promise.resolve(), timer = null, undo = [
 function blank() { return { cut: null, restoredFillers: [], restoredPauses: [], trimmedPauses: [], captions: null, board: {}, sfxOff: {}, overlays: [], effects: [], notes: {}, brandRequest: "", revisions: [], buildRequest: null }; }
 
 // ---------- saving, undo ----------
-const BLOB_TRIED = {}, BLOB_URL = {};   // /_blob/ video fallback, see the video "error" listener
+let BLOB_WANT = null; const BLOB_TRIED = {}, BLOB_URL = {};   // /_blob/ video fallback, see the video "error" listener
 const pill = (t, err) => { $("#save").textContent = t; $("#save").classList.toggle("err", !!err); $("#retry").hidden = !err; };
 let dirty = false, mine = null;   // dirty: local edits not yet sent; mine: updatedAt of our last write (to spot other writers)
 function queueSave() {
@@ -87,9 +87,9 @@ function showTab(t) {
   $("#noprev").hidden = !(t === "preview" && !B?.url);
   $("#mode").hidden = t === "preview" || (t === "graphics" && !!CB?.url); $("#szbtn").hidden = t === "preview";
   $("#sz").hidden = t === "preview" || $("#szbtn").getAttribute("aria-pressed") !== "true";
-  if (cutVid()) { $("#clock").hidden = true; if (v.getAttribute("src") !== CB.url) { v.setAttribute("src", CB.url); v.load(); } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; mode = "cutvid"; }
-  else if (t === "preview") { $("#clock").hidden = true; if (B?.url && v.getAttribute("src") !== B.url) { v.setAttribute("src", B.url); v.load(); } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; }
-  else { { if (String(R.srcUrl).startsWith("/_blob/") && !BLOB_URL[R.srcUrl]) blobVideo(R.srcUrl); else { const want = BLOB_URL[R.srcUrl] || R.srcUrl; if (v.getAttribute("src") !== want) { v.setAttribute("src", want); v.load(); } } } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = false; $(".scrub").hidden = false; v.controls = false; }
+  if (cutVid()) { $("#clock").hidden = true; setVid(CB.url); $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; mode = "cutvid"; }
+  else if (t === "preview") { $("#clock").hidden = true; if (B?.url) setVid(B.url); $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; }
+  else { setVid(R.srcUrl); $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = false; $(".scrub").hidden = false; v.controls = false; }
   if (t === "captions" && R) { mode = "roughPaused"; v.currentTime = P.toSrc(pos); $("#clock").hidden = false; }
   gradeView(); overlay(pos); renderStage();
 }
@@ -184,10 +184,15 @@ function playRough(fromCut = pos) {
 $("#rough").addEventListener("click", () => { if (mode === "rough") { stopPlay(); mode = "roughPaused"; overlay(pos); } else playRough(pos); });
 v.addEventListener("loadedmetadata", () => { if (mode === "idle" && tab !== "preview" && v.currentTime === 0) v.currentTime = 0.05; });   // show a frame, not black
 // new artifacts connector (2026-12): /_blob/ assets don't stream into <video>, so the page downloads the video once into memory.
+function setVid(url) {   // every <video> source goes through here: a /_blob/ url plays from its in-memory copy
+  if (!url) return;
+  if (String(url).startsWith("/_blob/") && !BLOB_URL[url]) { BLOB_WANT = url; return blobVideo(url); }
+  BLOB_WANT = url; const want = BLOB_URL[url] || url; if (v.getAttribute("src") !== want) { v.setAttribute("src", want); v.load(); }
+}
 function blobVideo(src) {
   if (BLOB_TRIED[src]) return; BLOB_TRIED[src] = 1; pill("Завантажую відео…");
   fetch(src).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
-    .then(b => { const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); BLOB_URL[src] = u; v.setAttribute("src", u); v.load(); pill("Відео завантажилось."); })
+    .then(b => { const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); BLOB_URL[src] = u; if (BLOB_WANT === src) { v.setAttribute("src", u); v.load(); } pill("Відео завантажилось."); })
     .catch(e => { BLOB_TRIED[src] = 0; pill("Відео не завантажилось (" + e.message + "). Онови сторінку.", true); });
 }
 v.addEventListener("error", () => { const src = v.getAttribute("src") || ""; if (src.startsWith("/_blob/")) return blobVideo(src);
