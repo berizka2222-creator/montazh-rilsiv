@@ -30,6 +30,7 @@ let tab = "cuts", ref = null, saving = Promise.resolve(), timer = null, undo = [
 function blank() { return { cut: null, restoredFillers: [], restoredPauses: [], trimmedPauses: [], captions: null, board: {}, sfxOff: {}, overlays: [], effects: [], notes: {}, brandRequest: "", revisions: [], buildRequest: null }; }
 
 // ---------- saving, undo ----------
+const BLOB_TRIED = {}, BLOB_URL = {};   // /_blob/ video fallback, see the video "error" listener
 const pill = (t, err) => { $("#save").textContent = t; $("#save").classList.toggle("err", !!err); $("#retry").hidden = !err; };
 let dirty = false, mine = null;   // dirty: local edits not yet sent; mine: updatedAt of our last write (to spot other writers)
 function queueSave() {
@@ -88,7 +89,7 @@ function showTab(t) {
   $("#sz").hidden = t === "preview" || $("#szbtn").getAttribute("aria-pressed") !== "true";
   if (cutVid()) { $("#clock").hidden = true; if (v.getAttribute("src") !== CB.url) { v.setAttribute("src", CB.url); v.load(); } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; mode = "cutvid"; }
   else if (t === "preview") { $("#clock").hidden = true; if (B?.url && v.getAttribute("src") !== B.url) { v.setAttribute("src", B.url); v.load(); } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = true; $(".scrub").hidden = true; v.controls = true; }
-  else { if (v.getAttribute("src") !== R.srcUrl) { v.setAttribute("src", R.srcUrl); v.load(); } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = false; $(".scrub").hidden = false; v.controls = false; }
+  else { { if (String(R.srcUrl).startsWith("/_blob/") && !BLOB_URL[R.srcUrl]) blobVideo(R.srcUrl); else { const want = BLOB_URL[R.srcUrl] || R.srcUrl; if (v.getAttribute("src") !== want) { v.setAttribute("src", want); v.load(); } } } $("#rough").hidden = $("#back5").hidden = $("#fwd5").hidden = false; $(".scrub").hidden = false; v.controls = false; }
   if (t === "captions" && R) { mode = "roughPaused"; v.currentTime = P.toSrc(pos); $("#clock").hidden = false; }
   gradeView(); overlay(pos); renderStage();
 }
@@ -182,7 +183,15 @@ function playRough(fromCut = pos) {
 }
 $("#rough").addEventListener("click", () => { if (mode === "rough") { stopPlay(); mode = "roughPaused"; overlay(pos); } else playRough(pos); });
 v.addEventListener("loadedmetadata", () => { if (mode === "idle" && tab !== "preview" && v.currentTime === 0) v.currentTime = 0.05; });   // show a frame, not black
-v.addEventListener("error", () => pill("Відео не завантажилось. Онови сторінку; якщо не допоможе, попроси Claude завантажити його знову.", true));
+// new artifacts connector (2026-12): /_blob/ assets don't stream into <video>, so the page downloads the video once into memory.
+function blobVideo(src) {
+  if (BLOB_TRIED[src]) return; BLOB_TRIED[src] = 1; pill("Завантажую відео…");
+  fetch(src).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+    .then(b => { const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); BLOB_URL[src] = u; v.setAttribute("src", u); v.load(); pill("Відео завантажилось."); })
+    .catch(e => { BLOB_TRIED[src] = 0; pill("Відео не завантажилось (" + e.message + "). Онови сторінку.", true); });
+}
+v.addEventListener("error", () => { const src = v.getAttribute("src") || ""; if (src.startsWith("/_blob/")) return blobVideo(src);
+  pill("Відео не завантажилось (код " + (v.error && v.error.code) + "). Онови сторінку; якщо не допоможе, попроси Claude завантажити його знову.", true); });
 
 // overlay at a cut time: approximate graphic boxes + caption style preview
 function overlay(c) {
@@ -2267,6 +2276,13 @@ $("#reelsel").addEventListener("change", async e => {
   await saving.catch(() => {});
   load(e.target.value);
 });
+const DATA_CACHE = {};
+async function withData(d) {
+  if (!d || !d.dataUrl) return d;
+  const { dataUrl, ...rest } = d;
+  if (!DATA_CACHE[dataUrl]) DATA_CACHE[dataUrl] = fetch(dataUrl).then(r => { if (!r.ok) throw new Error("reel data " + r.status); return r.json(); });
+  return { ...(await DATA_CACHE[dataUrl]), ...rest };
+}
 async function load(id) {
   for (const u of subs) if (typeof u === "function") try { u(); } catch (e) {}
   subs = []; stopPlay(); placing = null; R = null; B = null; CB = null; S = blank(); undo = []; $("#undo").disabled = true; dirty = false; mine = null; pos = 0;
@@ -2275,7 +2291,7 @@ async function load(id) {
   try {
     const rs = await DB.doc(d.reel).get(); if (!live()) return;
     if (!rs.exists) { $("#reelname").textContent = "Рілс ще не завантажено. Попроси Claude його завантажити."; pill("Нічого переглядати", true); startPlan(); if (STR || !STYLE_LIST.length) showTab("style"); return; }
-    R = rs.data();
+    R = await withData(rs.data()); if (!live()) return;
     if (!$("#sz").hidden) drawZones();   // their own handle on the Instagram screen
     if (R.theme) {   // brand colours from brand.json
       const rt = document.documentElement;
@@ -2312,7 +2328,7 @@ async function load(id) {
     subs.push(DB.doc(d.reel).onSnapshot(async s => {   // Claude changed the reel (e.g. added proposals): take it in place
       if (!live()) return; if (firstReel) { firstReel = false; return; } if (!s.exists) return;
       if (dirty) { clearTimeout(timer); saveNow(); } await saving.catch(() => {});
-      const before = R.claudeRound || 0; R = s.data(); recompute(); renderAll(); setPos(pos); overlay(pos);
+      const before = R.claudeRound || 0; R = await withData(s.data()); if (!live()) return; recompute(); renderAll(); setPos(pos); overlay(pos);
       if ((R.claudeRound || 0) > before) { showTab("graphics"); const n = GFX.filter(g => !g.user && !g.own && !g.gone).length;
         $("#banner").textContent = `Відео з ефектами готове (${n}). Дивись, прибирай зайве чи додавай своє кнопками «+» на таймлайні. Потім «Зібрати чернетку» внизу.`; $("#banner").hidden = false; pill("Відео з ефектами готове"); }
       else pill("Claude оновив рілс");

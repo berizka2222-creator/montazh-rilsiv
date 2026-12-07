@@ -1,6 +1,6 @@
 # Reel Review page
 
-A private page on the person's claude.ai account where they approve the edit before anything renders: cuts, graphics, captions, sound and colour, then a draft preview with timestamped notes. It needs Claude Code with Artifacts (the `Artifact` and `ArtifactData` tools) and the `db` + `assets` capabilities. If those aren't available, review in chat instead (rough-cut lines, then a card list) and skip this file.
+A private page on the person's claude.ai account where they approve the edit before anything renders: cuts, graphics, captions, sound and colour, then a draft preview with timestamped notes. It needs Claude Code with Artifacts: the old `Artifact` and `ArtifactData` tools OR the new `claude-artifacts` connector (2026-12: read `references/artifacts-connector.md` for the tool mapping; every `ArtifactData get/set/batch` and `asset: true` below maps there) and the `db` + `assets` capabilities. If those aren't available, review in chat instead (rough-cut lines, then a card list) and skip this file.
 
 ## One time per reel
 
