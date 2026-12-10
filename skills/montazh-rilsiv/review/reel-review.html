@@ -704,6 +704,20 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 #bigpv .bignav{position:absolute;top:calc(39vh - 22px);z-index:2;border:0;border-radius:999px;width:44px;height:44px;font-size:26px;line-height:1;background:rgba(255,255,255,.15);color:#fff;cursor:pointer}
 #bigpv .bignav.prev{left:4px}#bigpv .bignav.next{right:4px}
 @media (max-width:640px){#bigpv video{height:auto;width:88vw}#bigpv .bignav{top:40%}}
+
+/* 2026-12-10 · простіший інтерфейс */
+.gobar.mini{width:auto;left:auto;right:24px;transform:none;padding:4px;background:color-mix(in srgb,var(--surface) 92%,transparent)}
+.gobar.mini .gotext{display:none}
+.gobar.mini button{font-size:13px;padding:8px 14px;background:transparent;color:var(--accent);border:1px solid var(--accent);box-shadow:none}
+.tabs .tab[aria-selected="true"]{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
+.tabs .tab .dot{width:auto!important;height:auto!important;background:none!important;color:var(--keep);font-size:12px;line-height:1}
+.tabs .tab .dot::before{content:"✓"}
+.tabs .tab[aria-selected="true"] .dot{color:var(--on-accent)}
+.lede.tuck{display:none}.lede.tuck.open{display:block}
+.finetune{margin-top:8px}.finetune summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted);padding:4px 0}
+.stpick[aria-pressed="false"] span{display:none}
+.side .ctl{flex-wrap:wrap}
+.side .ctl #rough{white-space:nowrap;flex:1 0 auto!important;overflow:visible}
 </style>
 
 <div class="wrap">
@@ -722,12 +736,12 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
     </div>
     <div class="ctl">
       <button class="b quiet" id="back5" type="button" aria-label="Назад на 5 секунд">−5 с</button>
-      <button class="b primary" id="rough" type="button" title="Сире відео з твоїми рішеннями: графіка тут показана рамками з текстом, справжня буде в чернетці">▶ Нарізка</button>
+      <button class="b primary" id="rough" type="button" title="Сире відео з твоїми рішеннями: графіка тут показана рамками з текстом, справжня буде в чернетці">▶ Дивитись</button>
       <button class="b quiet" id="fwd5" type="button" aria-label="Вперед на 5 секунд">+5 с</button>
-      <button class="b quiet" id="szbtn" type="button" aria-pressed="false" title="Показати, що закриває інтерфейс Instagram">Зони</button>
+      <button class="b quiet" id="szbtn" type="button" aria-pressed="false" title="Показати, що закриває інтерфейс Instagram">Зони Instagram</button>
     </div>
     <div class="scrub"><input type="range" id="scrub" min="0" max="60" step="0.1" value="0" aria-label="Позиція в чорновому монтажі"><span class="tc" id="pos">0:00.0</span></div>
-    <p class="mode" id="mode">Чорновий монтаж: твої рішення одразу на відео. Склейки ще не згладжені, графіка показана рамками з текстом. Справжній вигляд у вкладці «Чернетка».</p>
+    <p class="mode" id="mode" style="display:none">Чорновий монтаж: твої рішення одразу на відео. Склейки ще не згладжені, графіка показана рамками з текстом. Справжній вигляд у вкладці «Чернетка».</p>
     <div class="savebar">
       <span class="pill" id="save" aria-live="polite">Не завантажено</span>
       <button class="b quiet" id="retry" type="button" hidden>Зберегти ще раз</button>
@@ -905,7 +919,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
         <div class="panel scard"><div class="gtitle">Колір</div>
           <p class="lede">Відео зліва одразу показує результат, у рендері буде так само. Подвійний клік по назві повертає 0.</p>
           <div class="gtop"><div class="gpre" id="gradepre"></div></div>
-          <div id="gradebox"></div>
+          <details class="finetune"><summary>Тонке налаштування</summary><div id="gradebox"></div></details>
           <div class="pair" id="colour"></div></div>
       </div>
     </section>
@@ -928,7 +942,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
     <section data-p="mystyle" hidden>
       <div class="sechead"><h2>Стиль <em>монтажу</em></h2></div>
       <p class="lede">Обери, яким із твоїх стилів монтуємо цей рілс. У ньому будуть графіка, рух і звуки.</p>
-      <div class="panel">
+      <div class="panel" style="display:none">
         <label id="stylepick1label">Стиль</label>
         <div class="gpre" id="stylepick1" role="group" aria-labelledby="stylepick1label"></div>
         <p class="mode" id="stylehint1" style="margin-top:8px"></p>

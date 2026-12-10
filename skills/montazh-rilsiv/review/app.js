@@ -146,7 +146,7 @@ $("#cutadd").addEventListener("click", () => {
   if (!cutVid()) { pill("Нотатки до нарізки ставляться на відео нарізки.", true); return; }
   mutate(() => { S.cutNotes = [...(S.cutNotes || []), { t: +v.currentTime.toFixed(2), text }].sort((a, b) => a.t - b.t); }); $("#cutnote").value = "";
 });
-function stopPlay() { mode = "idle"; cancelAnimationFrame(loop); v.pause(); v.playbackRate = 1; $("#rough").textContent = "▶ Нарізка"; }
+function stopPlay() { mode = "idle"; cancelAnimationFrame(loop); v.pause(); v.playbackRate = 1; $("#rough").textContent = "▶ Дивитись"; }
 function setPos(c) {
   pos = Math.max(0, Math.min(c, P.cutDur - 0.05)); tlPlayhead();
   $("#scrub").max = P.cutDur.toFixed(1); $("#scrub").value = pos.toFixed(1);
@@ -1500,8 +1500,11 @@ function renderStage() {
   else if (B?.published) set("Опубліковано ✓", "Рілс в Instagram.", "Готово ✓");
   else if (S.publishRequest && !B?.published) set("Claude публікує", "Підтвердь акаунт і підпис у чаті.", `<span class="spin"></span>Публікується`);
   else set("Крок 4 · фінал", "Рілс готовий: MP4 у папці Reels. Можна одразу в Instagram.", "Опублікувати в Instagram", "publish");
+  const sn = Math.min(st.n, 3), here = STEP_OF[tab] || 1;   // the bottom bar belongs to its own step; elsewhere a small «go there» pill
+  bar.classList.toggle("mini", sn > here);
+  if (sn > here) { const ttl = (txt.querySelector("b") || {}).textContent || ""; btn.innerHTML = `Далі: ${ttl.replace(/^Крок \d · /, "")} →`; btn.dataset.kind = "go" + sn; btn.disabled = false; }
 }
-$("#gobtn").addEventListener("click", () => { const k = $("#gobtn").dataset.kind; if (k === "style") askStyle(); else if (k === "tographics") { showTab("graphics"); scrollTo({ top: 0, behavior: "smooth" }); } else if (k) askStep(k); });
+$("#gobtn").addEventListener("click", () => { const k = $("#gobtn").dataset.kind; if (k === "go2" || k === "go3") { showTab(k === "go2" ? "graphics" : "preview"); scrollTo({ top: 0, behavior: "smooth" }); return; } if (k === "style") askStyle(); else if (k === "tographics") { showTab("graphics"); scrollTo({ top: 0, behavior: "smooth" }); } else if (k) askStep(k); });
 function missingNotes() {   // «Змінити» with no note: Claude would have to guess what to change
   return Object.entries(S.board || {}).filter(([id, b]) => b.state === "c" && !(b.note || "").trim() && (GFX.find(g => g.id === id) || {}).type !== "title").map(([id]) => ({ id, kind: (GFX.find(g => g.id === id) || {}).kind || id }));
 }
@@ -2026,7 +2029,7 @@ function renderFinds() {
 function renderAll() {
   renderCuts(); renderGraphics(); renderEffects(); renderManual(); renderCapStyles(); renderCaptions(); renderSound(); renderPreview(); syncHookCta(); renderHookOpts(); renderStyleGrid(); renderRefs(); renderStamps(); renderStage(); renderCapPlace(); renderStylePick(); renderCutBox(); renderTimeline(); renderFindKinds(); renderFinds();
   const sent = { mystyle: !!S.style, cuts: S.cut != null, overlays: (S.overlays || []).length, effects: (S.effects || []).length, graphics: Object.keys(S.board).length || (S.hook != null) || !!S.cta || !!S.style || !!S.speedMul, captions: S.captions != null, sound: Object.keys(S.sfxOff).length || S.voiceClean === false || !ReelCore.isNeutral(S.grade) };
-  $$(".tab:not(.tabx)").forEach(b => { const d = b.querySelector(".dot"); if (d) d.hidden = !sent[b.dataset.tab]; });
+  $$(".tab:not(.tabx)").forEach(b => { const d = b.querySelector(".dot"); if (d) { d.hidden = !sent[b.dataset.tab]; d.title = "Тут є твої зміни"; } });
   styleDot();
 }
 
@@ -2386,3 +2389,17 @@ async function load(id) {
     if (added) pill("Наступний рілс готовий до перевірки: обери його зверху");
   }, () => {});
 })();
+
+// ---------- long hints fold under «? Підказка» in each section head ----------
+$$("section[data-p]").forEach(sec => {
+  const ledes = [...sec.querySelectorAll(":scope > p.lede, :scope > .sthead > p.lede")]; if (!ledes.length) return;
+  const head = sec.querySelector(":scope > .sechead"); if (!head) return;
+  ledes.forEach(l => l.classList.add("tuck"));
+  let tools = head.querySelector(".sectools"); if (!tools) { tools = document.createElement("div"); tools.className = "sectools"; head.appendChild(tools); }
+  let b = tools.querySelector(".helpbtn");
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "icon helpbtn"; b.setAttribute("aria-expanded", "false"); tools.prepend(b); }
+  b.textContent = "? Підказка";
+  b.addEventListener("click", () => { const on = !ledes[0].classList.contains("open"); ledes.forEach(l => l.classList.toggle("open", on)); b.setAttribute("aria-expanded", on); });
+});
+{ const tools = document.querySelector('section[data-p="mystyle"] .sectools');
+  if (tools) { const g = document.createElement("button"); g.type = "button"; g.className = "icon"; g.textContent = "Приклади стилів"; g.addEventListener("click", () => showTab("style")); tools.prepend(g); } }
